@@ -1,0 +1,363 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Jarvis (Trinket Edition)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    /* 🎨 Friendly, chunky UI */
+    :root {
+      --bg: #0f1225;
+      --panel: #1a1f3d;
+      --accent: #7ef0ff;
+      --text: #eaf6ff;
+      --muted: #9db3c7;
+      --good: #56d364;
+      --warn: #f7c948;
+      --bad:  #ff6b6b;
+    }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+    header { padding: 16px 20px; border-bottom: 2px solid #20264d; display:flex; align-items:center; gap:12px; }
+    header h1 { margin:0; font-size: 1.4rem; }
+    .jarvis { color: var(--accent); }
+    .app { display:grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 64px); }
+    nav { background: var(--panel); padding: 16px; border-right: 2px solid #20264d; }
+    nav button { display:block; width:100%; margin: 6px 0; padding: 10px 12px; color: var(--text); background:#2a315e; border: 1px solid #394275; border-radius:8px; cursor:pointer; text-align:left; }
+    nav button.active { outline: 2px solid var(--accent); }
+    main { padding: 18px; }
+    .card { background:#151835; border:1px solid #242a59; border-radius:10px; padding:16px; margin-bottom:16px; }
+    label { display:block; margin:8px 0 6px; color: var(--muted); }
+    input, select { width:100%; padding:10px; border-radius:8px; border:1px solid #394275; background:#0f1333; color: var(--text); }
+    .row { display:flex; gap:10px; align-items:center; }
+    .row > * { flex:1; }
+    .results li { margin:8px 0; }
+    .results a { color: var(--accent); text-decoration:none; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; background:#2a315e; color: var(--muted); font-size:0.8rem; }
+    .hint { color: var(--muted); font-size: 0.9rem; }
+    .ok   { color: var(--good); }
+    .warn { color: var(--warn); }
+    .err  { color: var(--bad); }
+    footer { padding:16px; text-align:center; color: var(--muted); }
+    .grid-2 { display:grid; grid-template-columns: repeat(2, 1fr); gap:12px; }
+    .grid-3 { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; }
+    .news-item { padding:10px; border-radius:8px; border:1px solid #394275; background:#111433; }
+  </style>
+</head>
+<body>
+<header>
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M12 2l3 7h7l-5.5 4 3 7-7-4-7 4 3-7L2 9h7l3-7z" stroke="#7ef0ff" stroke-width="1.2" fill="none"/></svg>
+  <h1><span class="jarvis">Jarvis</span> — your fun coding sidekick</h1>
+</header>
+
+<div class="app">
+  <nav id="tabs">
+    <button data-tab="search" class="active">🔎 Search</button>
+    <button data-tab="weather">🌤 Weather</button>
+    <button data-tab="news">🗞 Top 10 News</button>
+    <button data-tab="calendar">📅 Calendar</button>
+    <button data-tab="math">➗ Math</button>
+    <button data-tab="time">⏰ Time</button>
+  </nav>
+
+  <main>
+    <!-- SEARCH -->
+    <section id="search" class="card">
+      <h2>🔎 Web search (Instant answers)</h2>
+      <p class="hint">Uses DuckDuckGo Instant Answer API (summaries & related links). It’s not a full search engine, but great for facts. </p>
+      <div class="row">
+        <input id="q" placeholder="e.g., What is a black hole?" />
+        <button id="btnSearch">Search</button>
+      </div>
+      <div id="searchOut" class="card"></div>
+    </section>
+
+    <!-- WEATHER -->
+    <section id="weather" class="card" hidden>
+      <h2>🌤 Weather (Open‑Meteo)</h2>
+      <p class="hint">Type a city, I’ll find its coordinates and show current conditions.</p>
+      <div class="row">
+        <input id="city" placeholder="e.g., Bohemia, NY" />
+        <button id="btnWeather">Get Weather</button>
+      </div>
+      <div id="weatherOut" class="card"></div>
+    </section>
+
+    <!-- NEWS -->
+    <section id="news" class="card" hidden>
+      <h2>🗞 Top 10 Tech Stories (Hacker News)</h2>
+      <p class="hint">Pulled from the official Hacker News API.</p>
+      <div class="row">
+        <button id="btnNews">Load Headlines</button>
+        <span id="newsStatus" class="badge">idle</span>
+      </div>
+      <div id="newsOut" class="grid-2"></div>
+    </section>
+
+    <!-- CALENDAR -->
+    <section id="calendar" class="card" hidden>
+      <h2>📅 Your Mini Calendar</h2>
+      <div class="grid-3">
+        <div class="card">
+          <label>Date (YYYY‑MM‑DD)</label>
+          <input id="evDate" placeholder="2026-03-12" />
+          <label>Event name</label>
+          <input id="evName" placeholder="Science Fair" />
+          <button id="btnAdd">Add Event</button>
+          <p id="calMsg" class="hint"></p>
+        </div>
+        <div class="card" style="grid-column: span 2;">
+          <h3>Saved Events</h3>
+          <ul id="evList" class="results"></ul>
+          <button id="btnClear">Clear All</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MATH -->
+    <section id="math" class="card" hidden>
+      <h2>➗ Quick Math</h2>
+      <div class="row">
+        <select id="op">
+          <option value="add">add</option>
+          <option value="sub">sub</option>
+          <option value="mul">mul</option>
+          <option value="div">div</option>
+        </select>
+        <input id="a" placeholder="first number" />
+        <input id="b" placeholder="second number" />
+        <button id="btnCalc">Calculate</button>
+      </div>
+      <p id="mathOut" class="hint"></p>
+    </section>
+
+    <!-- TIME -->
+    <section id="time" class="card" hidden>
+      <h2>⏰ Current Time</h2>
+      <p class="hint">Gets the time for your timezone (based on IP), using WorldTimeAPI.</p>
+      <button id="btnTime">Get Time</button>
+      <pre id="timeOut" class="card"></pre>
+    </section>
+  </main>
+</div>
+
+<footer>
+  Built in Trinket with love 💙 — APIs: DuckDuckGo IA, Open‑Meteo, Hacker News, WorldTimeAPI
+</footer>
+
+<script>
+/* ---------- Tab switching ---------- */
+const tabs = document.querySelectorAll('#tabs button');
+tabs.forEach(btn => {
+  btn.addEventListener('click', () => {
+    tabs.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('main section').forEach(sec => sec.hidden = true);
+    document.getElementById(btn.dataset.tab).hidden = false;
+  });
+});
+
+/* ---------- SEARCH: DuckDuckGo Instant Answer ---------- */
+/* Docs: https://api.duckduckgo.com/?q=...&format=json&no_html=1
+   It returns a summary (AbstractText) and related topics with links. (Instant Answer API) */
+async function doSearch(q) {
+  const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1&skip_disambig=0`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Search failed: ' + res.status);
+  const data = await res.json();
+  const out = document.getElementById('searchOut');
+  out.innerHTML = '';
+
+  const title = document.createElement('h3');
+  title.textContent = `Results for: ${q}`;
+  out.appendChild(title);
+
+  if (data.AbstractText) {
+    const p = document.createElement('p');
+    p.textContent = data.AbstractText;
+    out.appendChild(p);
+  }
+
+  if (Array.isArray(data.RelatedTopics) && data.RelatedTopics.length) {
+    const ul = document.createElement('ul');
+    ul.className = 'results';
+    data.RelatedTopics.slice(0, 5).forEach(rt => {
+      const item = rt.FirstURL ? rt : (rt.Topics && rt.Topics[0]) || null;
+      if (!item) return;
+      const li = document.createElement('li');
+      li.innerHTML = `<a href="${item.FirstURL}" target="_blank" rel="noopener">${item.Text || item.FirstURL}</a>`;
+      ul.appendChild(li);
+    });
+    out.appendChild(ul);
+  } else {
+    const p = document.createElement('p');
+    p.className = 'hint';
+    p.textContent = 'No instant answer found. Try a different question.';
+    out.appendChild(p);
+  }
+}
+document.getElementById('btnSearch').addEventListener('click', () => {
+  const q = document.getElementById('q').value.trim();
+  if (q) doSearch(q).catch(err => document.getElementById('searchOut').textContent = err.message);
+});
+
+/* ---------- WEATHER: Open‑Meteo (Geocoding + Current Weather) ---------- */
+/* Docs: Open‑Meteo is free, no API key, CORS-enabled. We use:
+   - Geocoding: https://geocoding-api.open-meteo.com/v1/search?name=City
+   - Forecast:  https://api.open-meteo.com/v1/forecast?latitude=..&longitude=..&current_weather=true
+*/
+async function getWeather(city) {
+  const out = document.getElementById('weatherOut');
+  out.textContent = 'Looking up city...';
+
+  // 1) Geocode the city name to latitude/longitude
+  const geoURL = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`;
+  const geoRes = await fetch(geoURL);
+  if (!geoRes.ok) throw new Error('Geocoding failed: ' + geoRes.status);
+  const geo = await geoRes.json();
+  if (!geo.results || !geo.results.length) {
+    out.innerHTML = `<span class="err">City not found.</span>`;
+    return;
+  }
+  const place = geo.results[0];
+
+  // 2) Get current weather for those coordinates
+  const wxURL = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current_weather=true&timezone=auto`;
+  const wxRes = await fetch(wxURL);
+  if (!wxRes.ok) throw new Error('Weather failed: ' + wxRes.status);
+  const wx = await wxRes.json();
+  const c = wx.current_weather;
+
+  out.innerHTML = `
+    <h3>${place.name}${place.country ? ', ' + place.country : ''}</h3>
+    <p><strong>${c.temperature}°C</strong>, wind ${c.windspeed} m/s, code ${c.weathercode} at ${c.time}</p>
+    <p class="hint">Tip: change units by converting °C → °F = (C × 9/5 + 32).</p>
+  `;
+}
+document.getElementById('btnWeather').addEventListener('click', () => {
+  const city = document.getElementById('city').value.trim();
+  if (city) getWeather(city).catch(err => document.getElementById('weatherOut').textContent = err.message);
+});
+
+/* ---------- NEWS: Hacker News Top Stories ---------- */
+/* Docs: https://hacker-news.firebaseio.com/v0/topstories.json (IDs)
+         https://hacker-news.firebaseio.com/v0/item/<id>.json (details)
+   No key, CORS ok, returns JSON via Firebase-backed API. */
+async function loadNews() {
+  const status = document.getElementById('newsStatus');
+  status.textContent = 'loading...';
+  const out = document.getElementById('newsOut');
+  out.innerHTML = '';
+
+  const idsRes = await fetch('https://hacker-news.firebaseio.com/v0/topstories.json');
+  if (!idsRes.ok) throw new Error('Could not load top stories');
+  const ids = await idsRes.json();
+
+  // Get first 10 stories
+  const first10 = ids.slice(0, 10);
+  const fetches = first10.map(id => fetch(`https://hacker-news.firebaseio.com/v0/item/${id}.json`).then(r => r.json()));
+  const stories = await Promise.all(fetches);
+
+  stories.forEach(story => {
+    const div = document.createElement('div');
+    div.className = 'news-item';
+    div.innerHTML = `
+      <a href="${story.url || `https://news.ycombinator.com/item?id=${story.id}`}" target="_blank" rel="noopener">
+        <strong>${story.title}</strong>
+      </a>
+      <div class="hint">points: ${story.score} • by ${story.by}</div>
+    `;
+    out.appendChild(div);
+  });
+
+  status.textContent = 'done';
+}
+document.getElementById('btnNews').addEventListener('click', () =>
+  loadNews().catch(err => {
+    document.getElementById('newsStatus').textContent = 'error';
+    document.getElementById('newsOut').textContent = err.message;
+  })
+);
+
+/* ---------- CALENDAR: localStorage ---------- */
+function getEvents() {
+  return JSON.parse(localStorage.getItem('events') || '[]');
+}
+function setEvents(list) {
+  localStorage.setItem('events', JSON.stringify(list));
+}
+function renderEvents() {
+  const ul = document.getElementById('evList');
+  ul.innerHTML = '';
+  const evs = getEvents();
+  if (!evs.length) { ul.innerHTML = '<li class="hint">No events yet.</li>'; return; }
+  evs.sort((a,b) => a.date.localeCompare(b.date)).forEach((ev, i) => {
+    const li = document.createElement('li');
+    li.textContent = `${ev.date} — ${ev.name}`;
+    const del = document.createElement('button');
+    del.textContent = 'remove';
+    del.style.marginLeft = '8px';
+    del.addEventListener('click', () => {
+      const list = getEvents();
+      list.splice(i, 1);
+      setEvents(list);
+      renderEvents();
+    });
+    li.appendChild(del);
+    ul.appendChild(li);
+  });
+}
+document.getElementById('btnAdd').addEventListener('click', () => {
+  const date = document.getElementById('evDate').value.trim();
+  const name = document.getElementById('evName').value.trim();
+  const msg = document.getElementById('calMsg');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { msg.textContent = 'Use YYYY-MM-DD'; msg.className='hint warn'; return; }
+  if (!name) { msg.textContent = 'Add a name'; msg.className='hint warn'; return; }
+  const evs = getEvents(); evs.push({date, name}); setEvents(evs);
+  msg.textContent = 'Saved!'; msg.className='hint ok';
+  renderEvents();
+});
+document.getElementById('btnClear').addEventListener('click', () => { setEvents([]); renderEvents(); });
+renderEvents();
+
+/* ---------- MATH ---------- */
+document.getElementById('btnCalc').addEventListener('click', () => {
+  const op = document.getElementById('op').value;
+  const a = parseFloat(document.getElementById('a').value);
+  const b = parseFloat(document.getElementById('b').value);
+  const out = document.getElementById('mathOut');
+  if (Number.isNaN(a) || Number.isNaN(b)) { out.textContent = 'Enter two numbers.'; out.className='hint warn'; return; }
+  let result;
+  switch (op) {
+    case 'add': result = a + b; break;
+    case 'sub': result = a - b; break;
+    case 'mul': result = a * b; break;
+    case 'div': result = b === 0 ? '∞ (cannot divide by zero)' : (a / b); break;
+  }
+  out.textContent = `Result = ${result}`;
+  out.className = 'hint ok';
+});
+
+/* ---------- TIME: WorldTimeAPI ---------- */
+/* Docs: http://worldtimeapi.org/ — we use /api/ip for local timezone info. */
+async function getTime() {
+  const res = await fetch('http://worldtimeapi.org/api/ip');
+  if (!res.ok) throw new Error('Time API error: ' + res.status);
+  const data = await res.json();
+  const out = document.getElementById('timeOut');
+  out.textContent = JSON.stringify({
+    timezone: data.timezone,
+    datetime: data.datetime,
+    utc_offset: data.utc_offset,
+    day_of_week: data.day_of_week
+  }, null, 2);
+}
+document.getElementById('btnTime').addEventListener('click', () =>
+  getTime().catch(err => document.getElementById('timeOut').textContent = err.message)
+);
+</script>
+</body>
+</html>
+``
+
+
